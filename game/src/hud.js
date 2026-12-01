@@ -9,10 +9,13 @@ function roundRect(ctx, x, y, w, h, r) {
 export function drawHud(ctx, state) {
   const { player, inv, dn, score, nightText } = state;
   ctx.save();
-  // top-left status panel
-  ctx.fillStyle = 'rgba(10,16,24,0.55)';
+  // top-left status panel with soft shadow
+  ctx.fillStyle = 'rgba(10,16,24,0.65)';
   roundRect(ctx, 16, 16, 320, 104, 10); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.stroke();
+  // subtle panel shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(16 - 8, 16 - 8, 320 + 16, 104 + 16);
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.stroke();
 
   ctx.fillStyle = '#dce7f3';
   ctx.font = 'bold 14px monospace';

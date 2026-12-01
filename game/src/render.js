@@ -2,6 +2,10 @@ import { DAY_LENGTH, GROUND_Y, H, W, WORLD_W } from './config.js';
 import { daylight, dayPhase } from './daynight.js';
 
 function lerp(a, b, t) { return a + (b - a) * t; }
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath();
+}
 function parseColor(c) {
   if (c.startsWith('#')) return [parseInt(c.slice(1,3),16), parseInt(c.slice(3,5),16), parseInt(c.slice(5,7),16)];
   const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
@@ -103,13 +107,32 @@ export function drawBackground(ctx, cam, world, dn) {
     ctx.beginPath(); ctx.arc(moonX + 8, moonY - 4, 22, 0, Math.PI * 2); ctx.fill();
   }
 
-  // distant hills parallax
+  // moving clouds (slow drift using day/night time)
+  if (!world.cloudPhase) world.cloudPhase = 0;
+  world.cloudPhase = (world.cloudPhase + 0.05) % 1;
+  const cloudY = 100;
+  const cloudCount = 5;
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  for (let i = 0; i < cloudCount; i++) {
+    const cx = (i * 250 + world.cloudPhase * 200) % (W + 250) - 50;
+    const cw = 60 + (i % 2) * 50;
+    const ch = 25 + (i % 3) * 10;
+    ctx.beginPath();
+    ctx.ellipse(cx + cw * 0.5, cloudY, cw * 0.5, ch * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // distant hills parallax - low silhouettes on horizon
   for (const hill of world.hills) {
     const hx = ((hill.x - cam.x * 0.25) % (WORLD_W)) ;
     const drawX = hx < -300 ? hx + WORLD_W : hx;
     ctx.fillStyle = hill.c;
     ctx.beginPath();
-    ctx.arc(drawX - cam.x * 0 + (hill.x - cam.x * 0.2), hill.y, hill.r, Math.PI, 0);
+    // flat-based hill silhouette near horizon line
+    const hillY = GROUND_Y - 40;
+    const baseWidth = hill.r;
+    ctx.moveTo(drawX - baseWidth, hillY);
+    ctx.quadraticCurveTo(drawX, hillY - baseWidth * 0.35, drawX + baseWidth, hillY);
     ctx.fill();
   }
 }
@@ -253,6 +276,13 @@ export function drawNightLight(ctx, cam, world, dn) {
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(p.x, p.y, 90, 0, Math.PI * 2); ctx.fill();
+    // warm small circle under player at night
+    if (daylight(dn) < 0.45) {
+      ctx.fillStyle = '#ffa55a';
+      ctx.globalAlpha = 0.4;
+      ctx.beginPath(); ctx.arc(p.x, p.y + 24, 28, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
   ctx.restore();
 }
@@ -284,28 +314,34 @@ export function drawCreatures(ctx, cam, creatures, night) {
     if (c.type === 'stalker' && !night) ctx.globalAlpha = 0.35;
     if (c.flash > 0) ctx.globalAlpha = 0.8;
     if (c.type === 'gloom') {
+      // gloom: short, round, squat silhouette
       ctx.fillStyle = '#6bc46b';
-      ctx.fillRect(s.x, s.y + 6, c.w, c.h - 6);
+      roundRect(ctx, s.x + 6, s.y + 2, c.w - 12, c.h - 4, 6); ctx.fill();
       ctx.fillStyle = '#4f9f4f';
-      ctx.fillRect(s.x + 4, s.y, c.w - 8, 12);
+      roundRect(ctx, s.x + 4, s.y, c.w - 8, 10, 4); ctx.fill();
       ctx.fillStyle = '#142014';
-      ctx.fillRect(s.x + 8, s.y + 4, 4, 4);
-      ctx.fillRect(s.x + c.w - 12, s.y + 4, 4, 4);
-      ctx.fillStyle = '#2a4f2a';
-      ctx.fillRect(s.x + 6, s.y + c.h - 4, 8, 4);
-      ctx.fillRect(s.x + c.w - 14, s.y + c.h - 4, 8, 4);
+      ctx.fillRect(s.x + 6, s.y + c.h - 6, 6, 4);
+      ctx.fillRect(s.x + c.w - 12, s.y + c.h - 6, 6, 4);
     } else {
-      // stalker - tall, purple, fast-looking
+      // stalker: tall, thin, pointed, glowing eyes
       ctx.fillStyle = '#8a4fc4';
-      ctx.fillRect(s.x + 4, s.y + 8, c.w - 8, c.h - 8);
+      roundRect(ctx, s.x + 3, s.y + 6, c.w - 6, c.h - 10, 3); ctx.fill();
       ctx.fillStyle = '#b46bff';
-      ctx.fillRect(s.x + 6, s.y, c.w - 12, 14);
+      roundRect(ctx, s.x + 5, s.y, c.w - 10, 10, 2); ctx.fill();
+      // glowing eyes
+      ctx.fillStyle = '#ffd6e8';
+      ctx.beginPath();
+      ctx.arc(s.x + 7, s.y + 4, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(s.x + c.w - 7, s.y + 4, 3, 0, Math.PI * 2); ctx.fill();
+      // chest stripe
       ctx.fillStyle = '#fff';
-      ctx.fillRect(s.x + 9, s.y + 4, 3, 3);
-      ctx.fillRect(s.x + c.w - 12, s.y + 4, 3, 3);
-      ctx.fillStyle = '#ff5fd2';
-      ctx.fillRect(s.x + 2, s.y + 20, 4, 12);
-      ctx.fillRect(s.x + c.w - 6, s.y + 20, 4, 12);
+      ctx.beginPath();
+      ctx.moveTo(s.x + 8, s.y + 14);
+      ctx.lineTo(s.x + c.w - 8, s.y + 14);
+      ctx.lineTo(s.x + c.w - 8, s.y + 24);
+      ctx.lineTo(s.x + 8, s.y + 24);
+      ctx.closePath(); ctx.fill();
     }
     ctx.globalAlpha = 1;
     // small hp bar
