@@ -50,6 +50,12 @@ export function updateCamera(cam, player, shake = 0) {
   cam.shake = shake;
 }
 
+export function snapCamera(cam, player) {
+  const target = player.x + player.w / 2 - W / 2;
+  cam.x = Math.max(0, Math.min(WORLD_W - W, target));
+  cam.shake = 0;
+}
+
 export function worldToScreen(cam, x, y) {
   const sx = (Math.random() - 0.5) * (cam.shake || 0);
   const sy = (Math.random() - 0.5) * (cam.shake || 0);

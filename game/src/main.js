@@ -6,7 +6,7 @@ import { drawFx, drawOverlay, drawThreatWarnings, drawHud } from './hud.js';
 import { createInput } from './input.js';
 import { addItem, canCraftFlare, createInventory, hasCost, payCost } from './inventory.js';
 import { makeRng, randRange } from './random.js';
-import { createCamera, drawBackground, drawNightLight, drawPlayer, drawWeather, drawWorld, drawCreatures, updateCamera, worldToScreen } from './render.js';
+import { createCamera, drawBackground, drawNightLight, drawPlayer, drawWeather, drawWorld, drawCreatures, snapCamera, updateCamera, worldToScreen } from './render.js';
 import { stageShot } from './shots.js';
 import { addCampfire, addWall, createWorld, nearbyNode, resetResourceNodes, respawnResources, updateStructures } from './world.js';
 
@@ -282,8 +282,7 @@ function start() {
     resetResourceNodes(world, makeRng(seed));
     resetPlayer(player);
     stageShot(shotName, state);
-    updateCamera(cam, player, 0);
-    // run a few sim steps for settling? not needed; stage sets positions
+    snapCamera(cam, player);
     render();
     // second paint for fonts/layout settle
     requestAnimationFrame(() => { render(); window.__shotReady = true; });
